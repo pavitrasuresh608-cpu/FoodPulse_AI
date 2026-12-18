@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}FoodPulse AI — Smart Food Delivery Data Analysis & Management{% endblock %}
+{% block public_content %}
+<header class="border-bottom border-secondary-subtle sticky-top" style="background: rgba(11, 17, 32, 0.9); backdrop-filter: blur(12px);">
+  <div class="container py-3 d-flex align-items-center justify-content-between gap-4">
+    <a href="{{ url_for('dashboard.landing') }}" class="brand-wordmark fs-5 fw-bold text-white text-decoration-none text-nowrap">
+      FoodPulse AI
+    </a>
+    <nav class="d-none d-md-flex align-items-center gap-4">
+      <a href="#about" class="text-secondary text-decoration-none small fw-medium">Platform</a>
+      <a href="#features" class="text-secondary text-decoration-none small fw-medium">Features</a>
+      <a href="#metrics" class="text-secondary text-decoration-none small fw-medium">Live Metrics</a>
+      <a href="#contact" class="text-secondary text-decoration-none small fw-medium">Contact</a>
+    </nav>
+    <a href="{{ url_for('dashboard.overview') if session.get('user_id') else url_for('auth.login') }}" class="btn btn-fp-primary btn-sm text-nowrap">
+      Explore Dashboard
+    </a>
+  </div>
+</header>
+
+<section class="container py-5">
+  <div class="row align-items-center g-5 py-lg-4">
+    <div class="col-lg-6">
+      <p class="small text-warning fw-semibold mb-2">Smart Food Delivery Analytics · Python + Scikit-learn</p>
+      <h1 class="display-5 fw-bold text-white mb-3" style="text-wrap: balance;">
+        Turn Every Food Order Into Clear Delivery & Revenue Intelligence
+      </h1>
+      <p class="lead text-secondary mb-4">
+        FoodPulse AI connects SQLite order pipelines, Pandas analytics, and explainable delivery-duration predictions to pinpoint kitchen delays, top-selling Indian dishes, and customer retention trends.
+      </p>
+      <div class="d-flex flex-wrap gap-3">
+        <a href="{{ url_for('dashboard.overview') if session.get('user_id') else url_for('auth.login') }}" class="btn btn-fp-primary px-4 py-2">
+          Explore Dashboard
+        </a>
+        <a href="{{ url_for('auth.register') }}" class="btn btn-outline-light px-4 py-2">
+          Create Admin Account
+        </a>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="glass-card overflow-hidden">
+        <img src="{{ url_for('static', filename='images/hero_food_delivery_1797572954103.jpg') }}" alt="FoodPulse AI curated Indian dishes" class="img-fluid w-100" style="aspect-ratio: 16/9; object-fit: cover;" />
+      </div>
+    </div>
+  </div>
+
+  <div id="metrics" class="row g-3 mt-4 pt-4 border-top border-secondary-subtle">
+    <div class="col-6 col-md-3">
+      <div class="glass-card p-3">
+        <div class="small text-secondary">Tracked Orders (Demo + Live)</div>
+        <div class="fs-3 fw-bold tabular-nums text-white mt-1">{{ kpis.total_orders }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="glass-card p-3">
+        <div class="small text-secondary">Gross Order Revenue</div>
+        <div class="fs-3 fw-bold tabular-nums text-warning mt-1">₹{{ "{:,.0f}".format(kpis.total_revenue) }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="glass-card p-3">
+        <div class="small text-secondary">Average Delivery Time</div>
+        <div class="fs-3 fw-bold tabular-nums text-white mt-1">{{ kpis.avg_delivery_time }} min</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="glass-card p-3">
+        <div class="small text-secondary">On-Time SLA Rate</div>
+        <div class="fs-3 fw-bold tabular-nums text-success mt-1">{{ kpis.on_time_pct }}%</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="about" class="container py-5 border-top border-secondary-subtle">
+  <div class="row g-4 align-items-center">
+    <div class="col-lg-5">
+      <img src="{{ url_for('static', filename='images/dish_biryani_showcase_1797572954977.jpg') }}" alt="Hyderabadi Biryani dish analytics" class="img-fluid rounded-4" style="aspect-ratio: 4/3; object-fit: cover;" />
+    </div>
+    <div class="col-lg-7">
+      <h2 class="h3 fw-bold text-white mb-3">Built on Real SQLite Queries & Pandas Computation</h2>
+      <p class="text-secondary mb-3">
+        Every chart, KPI, and leaderboard updates directly from normalized SQLite tables covering Users, Customers, Restaurants, Food Items, Orders, Order Items, Delivery Details, and Payments.
+      </p>
+      <p class="text-secondary mb-0">
+        Designed for operational clarity: add or update orders, import CSV batches with validation, export filtered reports, and train live Scikit-learn regression models on historical deliveries.
+      </p>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="container py-5 border-top border-secondary-subtle">
+  <h2 class="h3 fw-bold text-white mb-4">Core Operational Modules</h2>
+  <div class="row g-3">
+    <div class="col-md-4"><div class="glass-card p-4 h-100"><h3 class="h5 text-white">01. Order & Menu CRUD</h3><p class="small text-secondary mb-0">Create, edit, filter, and track orders across Pending, Preparing, Out for Delivery, Delivered, and Cancelled stages.</p></div></div>
+    <div class="col-md-4"><div class="glass-card p-4 h-100"><h3 class="h5 text-white">02. Delivery SLA Diagnostics</h3><p class="small text-secondary mb-0">Inspect fastest/slowest durations, delay distributions, restaurant prep variance, and weekday trends.</p></div></div>
+    <div class="col-md-4"><div class="glass-card p-4 h-100"><h3 class="h5 text-white">03. Customer Segmentation</h3><p class="small text-secondary mb-0">Segment VIP Champions, Loyal Repeat, and Occasional buyers with full per-customer order history.</p></div></div>
+    <div class="col-md-4"><div class="glass-card p-4 h-100"><h3 class="h5 text-white">04. Popular Dish Leaderboard</h3><p class="small text-secondary mb-0">Track Top 10 Indian dishes including Masala Dosa, Biryani, Paneer Butter Masala, Pizza, and Veg Thali.</p></div></div>
+    <div class="col-md-4"><div class="glass-card p-4 h-100"><h3 class="h5 text-white">05. Explainable ML Predictions</h3><p class="small text-secondary mb-0">Predict expected delivery duration with Scikit-learn Linear Regression trained on your live records.</p></div></div>
+    <div class="col-md-4"><div class="glass-card p-4 h-100"><h3 class="h5 text-white">06. CSV Import & Exports</h3><p class="small text-secondary mb-0">Validate uploaded CSV batches into SQLite and download restaurant, delivery, and order reports.</p></div></div>
+  </div>
+</section>
+
+<section id="contact" class="container py-5 border-top border-secondary-subtle">
+  <div class="row g-4">
+    <div class="col-lg-5">
+      <h2 class="h3 fw-bold text-white mb-2">Contact & Project Inquiries</h2>
+      <p class="text-secondary small">Reach out regarding FoodPulse AI deployment, dataset integration, or analytics workflows.</p>
+    </div>
+    <div class="col-lg-7">
+      <form action="{{ url_for('dashboard.contact_submit') }}" method="POST" class="glass-card p-4 row g-3">
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Full Name</label>
+          <input type="text" name="name" required class="form-control" placeholder="Your name" />
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small text-secondary">Email Address</label>
+          <input type="email" name="email" required class="form-control" placeholder="name@example.com" />
+        </div>
+        <div class="col-12">
+          <label class="form-label small text-secondary">Message</label>
+          <textarea name="message" rows="3" required class="form-control" placeholder="Tell us about your delivery analytics needs..."></textarea>
+        </div>
+        <div class="col-12">
+          <button type="submit" class="btn btn-fp-primary">Send Message</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<footer class="border-top border-secondary-subtle py-4 text-center text-secondary small">
+  FoodPulse AI — Smart Food Delivery Data Analysis & Management System
+</footer>
+{% endblock %}

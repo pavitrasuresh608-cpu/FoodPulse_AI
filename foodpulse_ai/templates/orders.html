@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+{% block title %}Order Management — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold text-white mb-1">Order Management</h1>
+    <p class="small text-secondary mb-0">Add, edit, delete, search, and update live SQLite order records</p>
+  </div>
+  <button class="btn btn-fp-primary btn-sm" data-bs-toggle="modal" data-bs-target="#newOrderModal">
+    <i class="fa-solid fa-plus me-1"></i> New Order
+  </button>
+</div>
+
+<div class="glass-card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <span id="orderCountLabel" class="small text-secondary">Loading orders...</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-fp mb-0">
+      <thead>
+        <tr>
+          <th>Order ID</th>
+          <th>Customer</th>
+          <th>Restaurant</th>
+          <th>Food Item</th>
+          <th class="text-end">Qty</th>
+          <th class="text-end">Price</th>
+          <th>Date</th>
+          <th class="text-end">Delivery</th>
+          <th>Payment</th>
+          <th>Status</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="ordersTableBody">
+        <tr><td colspan="11" class="text-center text-secondary py-4">Loading orders...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- New Order Modal -->
+<div class="modal fade" id="newOrderModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-card border-secondary-subtle">
+      <div class="modal-header border-secondary-subtle">
+        <h5 class="modal-title text-white">Create New Order</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="createOrderForm">
+        <div class="modal-body row g-3">
+          <div class="col-12">
+            <label class="form-label small text-secondary">Customer</label>
+            <select name="customer_id" required class="form-select">
+              {% for c in customers %}
+              <option value="{{ c.id }}">{{ c.name }} ({{ c.city_zone }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small text-secondary">Restaurant</label>
+            <select name="restaurant_id" required class="form-select">
+              {% for r in restaurants %}
+              <option value="{{ r.id }}">{{ r.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small text-secondary">Food Item</label>
+            <select name="food_item_id" required class="form-select">
+              {% for fi in food_items %}
+              <option value="{{ fi.id }}">{{ fi.name }} — ₹{{ fi.price | int }} ({{ fi.restaurant.name }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-4">
+            <label class="form-label small text-secondary">Quantity</label>
+            <input type="number" name="quantity" min="1" max="50" value="1" required class="form-control" />
+          </div>
+          <div class="col-4">
+            <label class="form-label small text-secondary">Delivery (min)</label>
+            <input type="number" name="delivery_minutes" min="5" max="180" value="28" required class="form-control" />
+          </div>
+          <div class="col-4">
+            <label class="form-label small text-secondary">Payment</label>
+            <select name="payment_method" class="form-select">
+              <option>UPI</option><option>Credit Card</option><option>Debit Card</option><option>Cash on Delivery</option><option>Wallet</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-secondary">Order Date</label>
+            <input type="date" name="order_date" class="form-control" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-secondary">Status</label>
+            <select name="status" class="form-select">
+              {% for st in statuses %}<option value="{{ st }}">{{ st }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer border-secondary-subtle">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-fp-primary btn-sm">Save Order</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const STATUS_OPTIONS = ["Pending", "Confirmed", "Preparing", "Out for Delivery", "Delivered", "Cancelled"];
+
+async function loadOrders() {
+  const qs = FoodPulseFilters.getQueryString();
+  const res = await fetch("/api/orders" + qs);
+  if (!res.ok) return;
+  const data = await res.json();
+  document.getElementById("orderCountLabel").textContent = `${data.count} matching order records`;
+
+  const tbody = document.getElementById("ordersTableBody");
+  if (!data.orders.length) {
+    tbody.innerHTML = '<tr><td colspan="11" class="text-center text-secondary py-4">No orders match the current filters.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.orders.map(o => `
+    <tr>
+      <td class="tabular-nums fw-semibold text-white">${o.order_code}</td>
+      <td>${o.customer_name}</td>
+      <td class="text-secondary">${o.restaurant_name}</td>
+      <td>${o.food_item}</td>
+      <td class="text-end tabular-nums">${o.quantity}</td>
+      <td class="text-end tabular-nums">${FoodPulseUI.formatINR(o.total_amount)}</td>
+      <td class="tabular-nums text-secondary">${o.date_only}</td>
+      <td class="text-end tabular-nums">${o.delivery_minutes ? o.delivery_minutes + ' min' : '—'}</td>
+      <td class="text-secondary">${o.payment_method}</td>
+      <td>
+        <select class="form-select form-select-sm py-1" onchange="updateStatus(${o.id}, this.value)">
+          ${STATUS_OPTIONS.map(s => `<option value="${s}" ${s === o.status ? "selected" : ""}>${s}</option>`).join("")}
+        </select>
+      </td>
+      <td class="text-end">
+        <button class="btn btn-outline-danger btn-sm py-0 px-2" onclick="deleteOrder(${o.id})" title="Delete order">
+          <i class="fa-solid fa-trash"></i>
+        </button>
+      </td>
+    </tr>
+  `).join("");
+}
+
+async function updateStatus(id, status) {
+  const res = await fetch(`/api/orders/${id}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+  const data = await res.json();
+  if (res.ok) {
+    FoodPulseUI.showToast(data.message || "Status updated");
+  } else {
+    FoodPulseUI.showToast(data.error || "Failed to update", "error");
+  }
+}
+
+async function deleteOrder(id) {
+  const res = await fetch(`/api/orders/${id}`, { method: "DELETE" });
+  const data = await res.json();
+  if (res.ok) {
+    FoodPulseUI.showToast(data.message || "Order deleted");
+    loadOrders();
+  } else {
+    FoodPulseUI.showToast(data.error || "Delete failed", "error");
+  }
+}
+
+document.getElementById("createOrderForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  const res = await fetch("/api/orders", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json();
+  if (res.ok) {
+    bootstrap.Modal.getInstance(document.getElementById("newOrderModal")).hide();
+    e.target.reset();
+    FoodPulseUI.showToast(data.message);
+    loadOrders();
+  } else {
+    FoodPulseUI.showToast(data.error || "Create failed", "error");
+  }
+});
+
+document.addEventListener("DOMContentLoaded", () => {
+  FoodPulseFilters.bindGlobalFilterBar(loadOrders);
+  loadOrders();
+});
+</script>
+{% endblock %}

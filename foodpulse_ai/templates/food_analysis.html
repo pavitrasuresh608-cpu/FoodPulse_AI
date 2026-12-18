@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Popular Food Items Analysis — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 fw-bold text-white mb-1">Popular Food Items Analysis</h1>
+  <p class="small text-secondary mb-0">Dynamic Top 10 food item leaderboard, category demand, and monthly dish trends</p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-7">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 text-white mb-3">Top 10 Popular Food Items Leaderboard</h2>
+      <div class="table-responsive">
+        <table class="table table-fp mb-0">
+          <thead><tr><th>#</th><th>Food Item</th><th>Category</th><th class="text-end">Qty Sold</th><th class="text-end">Revenue</th><th class="text-end">Rating</th></tr></thead>
+          <tbody id="topFoodBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 text-white mb-3">Category Share (Units Sold)</h2>
+      <div class="chart-container"><canvas id="foodCatChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="glass-card p-3">
+      <h2 class="h6 text-white mb-3">Monthly Popularity Trends (Top Dishes)</h2>
+      <div class="chart-container"><canvas id="foodMonthlyChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 text-white mb-3">Least Ordered Items</h2>
+      <div id="leastOrderedList" class="d-flex flex-column gap-2"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadFoodAnalysis() {
+  const res = await fetch("/api/analytics/food" + FoodPulseFilters.getQueryString());
+  if (!res.ok) return;
+  const data = await res.json();
+
+  document.getElementById("topFoodBody").innerHTML = data.top_10.map(item => `
+    <tr>
+      <td class="tabular-nums text-warning fw-bold">${item.rank}</td>
+      <td class="text-white fw-semibold">${item.name}</td>
+      <td class="text-secondary">${item.category}</td>
+      <td class="text-end tabular-nums">${item.quantity_sold}</td>
+      <td class="text-end tabular-nums">${FoodPulseUI.formatINR(item.revenue)}</td>
+      <td class="text-end tabular-nums">${item.avg_rating} ★</td>
+    </tr>`).join("") || '<tr><td colspan="6" class="text-center text-secondary py-4">No item data found.</td></tr>';
+
+  FoodPulseCharts.renderDoughnut("foodCatChart", data.categories.labels, data.categories.quantities);
+  FoodPulseCharts.renderMultiLine("foodMonthlyChart", data.monthly_trends.months, data.monthly_trends.series);
+
+  document.getElementById("leastOrderedList").innerHTML = data.least_ordered.map(i => `
+    <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary-subtle small">
+      <div><div class="text-white fw-medium">${i.name}</div><div class="text-secondary">${i.category}</div></div>
+      <span class="tabular-nums text-secondary">${i.quantity_sold} units</span>
+    </div>`).join("");
+}
+document.addEventListener("DOMContentLoaded", () => { FoodPulseFilters.bindGlobalFilterBar(loadFoodAnalysis); loadFoodAnalysis(); });
+</script>
+{% endblock %}

@@ -1,0 +1,6 @@
+{
+  "name": "FoodPulse AI",
+  "description": "Smart Food Delivery Data Analysis and Management System with interactive delivery efficiency analytics, order management, revenue trends, and predictive insights.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

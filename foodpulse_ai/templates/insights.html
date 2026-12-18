@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}AI-Based Insights — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 fw-bold text-white mb-1">AI-Based Insights & Delivery Predictor</h1>
+  <p class="small text-secondary mb-0">Explainable Scikit-learn Linear Regression trained directly on historical SQLite delivery records</p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 text-white fw-semibold mb-3">Predict Expected Delivery Duration</h2>
+      <form id="predictForm" class="d-flex flex-column gap-3">
+        <div>
+          <label class="form-label small text-secondary">Restaurant</label>
+          <select name="restaurant_id" class="form-select">
+            {% for r in restaurants %}
+            <option value="{{ r.id }}">{{ r.name }} (Prep ~{{ r.avg_prep_time_min }}m)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small text-secondary">Distance (km)</label>
+            <input type="number" name="distance_km" step="0.5" min="0.5" max="30" value="4.5" required class="form-control" />
+          </div>
+          <div class="col-6">
+            <label class="form-label small text-secondary">Quantity</label>
+            <input type="number" name="quantity" min="1" max="20" value="2" required class="form-control" />
+          </div>
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small text-secondary">Order Hour (0–23)</label>
+            <input type="number" name="order_hour" min="0" max="23" value="20" required class="form-control" />
+          </div>
+          <div class="col-6 d-flex align-items-end">
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" name="cross_zone" id="crossZoneCheck" />
+              <label class="form-check-label small text-secondary" for="crossZoneCheck">Cross-zone route</label>
+            </div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-fp-primary">Run Prediction Model</button>
+      </form>
+      <div id="predictionResultBox" class="mt-4 pt-3 border-top border-secondary-subtle small text-secondary">
+        Submit order features to compute predicted delivery time from live database history.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h6 text-white fw-semibold mb-3">Hourly Demand Pattern</h2>
+      <div class="chart-container"><canvas id="demandHourChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 text-white mb-3">Restaurants With Higher Delivery Delays</h2>
+      <div id="delayHotspotsList" class="d-flex flex-column gap-2"></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 text-white mb-3">Customer & Demand Trends</h2>
+      <ul id="customerTrendsList" class="list-unstyled d-flex flex-column gap-2 mb-0 small text-secondary"></ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadInsights() {
+  const res = await fetch("/api/analytics/insights" + FoodPulseFilters.getQueryString());
+  if (!res.ok) return;
+  const data = await res.json();
+
+  if (!data.sufficient_data) {
+    document.getElementById("delayHotspotsList").innerHTML = `<div class="alert alert-warning small mb-0">${data.message}</div>`;
+    document.getElementById("customerTrendsList").innerHTML = "";
+    return;
+  }
+
+  FoodPulseCharts.renderBar("demandHourChart", data.demand_by_hour.labels, data.demand_by_hour.values, "Order Volume", "#f97316");
+
+  document.getElementById("delayHotspotsList").innerHTML = data.delay_hotspots.map(h => `
+    <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary-subtle small">
+      <div><div class="text-white fw-medium">${h.restaurant_name}</div><div class="text-secondary">${h.orders} deliveries evaluated</div></div>
+      <div class="text-end tabular-nums"><div class="text-warning">${h.avg_minutes} min avg</div><div class="text-danger">${h.delay_rate}% delayed</div></div>
+    </div>`).join("");
+
+  document.getElementById("customerTrendsList").innerHTML = data.customer_trends.map(t => `<li class="py-2 border-bottom border-secondary-subtle">${t}</li>`).join("");
+}
+
+document.getElementById("predictForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const payload = {
+    restaurant_id: fd.get("restaurant_id"),
+    distance_km: fd.get("distance_km"),
+    quantity: fd.get("quantity"),
+    order_hour: fd.get("order_hour"),
+    cross_zone: document.getElementById("crossZoneCheck").checked,
+  };
+  const res = await fetch("/api/insights/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const data = await res.json();
+  const box = document.getElementById("predictionResultBox");
+  if (data.status === "insufficient_data") {
+    box.innerHTML = `<div class="alert alert-warning small mb-0">${data.message}</div>`;
+  } else if (res.ok) {
+    box.innerHTML = `
+      <div class="d-flex justify-content-between align-items-center">
+        <div><div class="text-secondary small">Predicted Duration</div><div class="fs-3 fw-bold tabular-nums text-white">${data.predicted_minutes} min</div></div>
+        <div class="text-end"><div class="small text-warning fw-semibold">${data.risk_level}</div><div class="small text-secondary">MAE ±${data.model_metrics.mae_minutes}m · R² ${data.model_metrics.r2_score}</div></div>
+      </div>`;
+  } else {
+    box.innerHTML = `<div class="alert alert-danger small mb-0">${data.error}</div>`;
+  }
+});
+
+document.addEventListener("DOMContentLoaded", () => { FoodPulseFilters.bindGlobalFilterBar(loadInsights); loadInsights(); });
+</script>
+{% endblock %}

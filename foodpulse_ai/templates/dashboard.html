@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}Overview Dashboard — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 fw-bold text-white mb-1">Overview Dashboard</h1>
+    <p class="small text-secondary mb-0">Real-time operational metrics computed from SQLite order records</p>
+  </div>
+  <a href="{{ url_for('orders.orders_page') }}" class="btn btn-fp-primary btn-sm">
+    <i class="fa-solid fa-plus me-1"></i> Manage Orders
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">Total Orders</div><div id="kpiOrders" class="fs-3 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">Total Revenue</div><div id="kpiRevenue" class="fs-3 fw-bold tabular-nums text-warning mt-1">—</div></div></div>
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">Avg Delivery Time</div><div id="kpiAvgDel" class="fs-3 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">On-Time Delivery</div><div id="kpiOnTime" class="fs-3 fw-bold tabular-nums text-success mt-1">—</div></div></div>
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">Completed Orders</div><div id="kpiCompleted" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">Cancelled Orders</div><div id="kpiCancelled" class="fs-4 fw-bold tabular-nums text-danger mt-1">—</div></div></div>
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">Active Restaurants</div><div id="kpiRestaurants" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">Avg Customer Rating</div><div id="kpiRating" class="fs-4 fw-bold tabular-nums text-info mt-1">—</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-8">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 fw-semibold text-white mb-3">Revenue Trend</h2>
+      <div class="chart-container"><canvas id="revenueTrendChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 fw-semibold text-white mb-3">Order Status Distribution</h2>
+      <div class="chart-container"><canvas id="statusDoughnutChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 fw-semibold text-white mb-3">Orders by Day of Week</h2>
+      <div class="chart-container"><canvas id="ordersByDayChart"></canvas></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 fw-semibold text-white mb-3">Popular Food Categories</h2>
+      <div class="chart-container"><canvas id="popularCategoriesChart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="glass-card p-3">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h2 class="h6 fw-semibold text-white mb-0">Recent Orders</h2>
+    <a href="{{ url_for('orders.orders_page') }}" class="small text-warning text-decoration-none">View all orders</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-fp mb-0">
+      <thead>
+        <tr>
+          <th>Order ID</th>
+          <th>Customer</th>
+          <th>Restaurant</th>
+          <th>Food Item</th>
+          <th class="text-end">Qty</th>
+          <th class="text-end">Amount</th>
+          <th class="text-end">Delivery</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="recentOrdersBody">
+        <tr><td colspan="8" class="text-center text-secondary py-4">Loading recent orders...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadOverview() {
+  const qs = FoodPulseFilters.getQueryString();
+  const res = await fetch("/api/analytics/overview" + qs);
+  if (!res.ok) return;
+  const data = await res.json();
+  const k = data.kpis;
+
+  document.getElementById("kpiOrders").textContent = k.total_orders;
+  document.getElementById("kpiRevenue").textContent = FoodPulseUI.formatINR(k.total_revenue);
+  document.getElementById("kpiAvgDel").textContent = `${k.avg_delivery_time} min`;
+  document.getElementById("kpiOnTime").textContent = `${k.on_time_pct}%`;
+  document.getElementById("kpiCompleted").textContent = k.completed_orders;
+  document.getElementById("kpiCancelled").textContent = k.cancelled_orders;
+  document.getElementById("kpiRestaurants").textContent = k.active_restaurants;
+  document.getElementById("kpiRating").textContent = `${k.avg_rating} / 5.0`;
+
+  FoodPulseCharts.renderLine("revenueTrendChart", data.revenue_trend.labels, data.revenue_trend.values, "Revenue (₹)");
+  FoodPulseCharts.renderDoughnut("statusDoughnutChart", data.status_breakdown.labels, data.status_breakdown.values);
+  FoodPulseCharts.renderBar("ordersByDayChart", data.orders_by_day.labels, data.orders_by_day.values, "Orders", "#8b5cf6");
+  FoodPulseCharts.renderBar("popularCategoriesChart", data.popular_categories.labels, data.popular_categories.values, "Units Sold", "#fb7185");
+
+  const tbody = document.getElementById("recentOrdersBody");
+  if (!data.recent_orders.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-secondary py-4">No orders match the current filters.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.recent_orders.map(o => `
+    <tr>
+      <td class="tabular-nums fw-semibold text-white">${o.order_code}</td>
+      <td>${o.customer_name}</td>
+      <td class="text-secondary">${o.restaurant_name}</td>
+      <td>${o.food_item}</td>
+      <td class="text-end tabular-nums">${o.quantity}</td>
+      <td class="text-end tabular-nums">${FoodPulseUI.formatINR(o.total_amount)}</td>
+      <td class="text-end tabular-nums">${o.delivery_minutes ? o.delivery_minutes + ' min' : '—'}</td>
+      <td><span class="status-text ${FoodPulseUI.statusClass(o.status)}">${o.status}</span></td>
+    </tr>
+  `).join("");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  FoodPulseFilters.bindGlobalFilterBar(loadOverview);
+  loadOverview();
+});
+</script>
+{% endblock %}

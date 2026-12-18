@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Data Import & Reports — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 fw-bold text-white mb-1">Data Import & Analytics Reports</h1>
+  <p class="small text-secondary mb-0">Upload validated CSV batches into SQLite or export filtered performance reports</p>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h5 text-white mb-2">Import Orders CSV</h2>
+      <p class="small text-secondary mb-3">Required columns: <code>customer_name, restaurant_name, food_item, quantity, price, order_date, delivery_minutes, payment_method, status</code></p>
+      <form id="csvUploadForm" class="d-flex flex-column gap-3">
+        <input type="file" name="file" accept=".csv" required class="form-control" />
+        <button type="submit" class="btn btn-fp-primary">Validate & Import to SQLite</button>
+      </form>
+      <div id="uploadResult" class="mt-3 small"></div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="glass-card p-4 h-100">
+      <h2 class="h5 text-white mb-2">Export Analytics Reports</h2>
+      <p class="small text-secondary mb-4">Downloads respect the active global search & filter bar at the top of the workspace.</p>
+      <div class="d-flex flex-column gap-3">
+        <button class="btn btn-outline-light text-start" onclick="downloadReport('/api/reports/export/orders')">
+          <i class="fa-solid fa-download me-2 text-warning"></i> Export Filtered Orders CSV
+        </button>
+        <button class="btn btn-outline-light text-start" onclick="downloadReport('/api/reports/export/restaurants')">
+          <i class="fa-solid fa-store me-2 text-info"></i> Download Restaurant Performance Report
+        </button>
+        <button class="btn btn-outline-light text-start" onclick="downloadReport('/api/reports/export/delivery')">
+          <i class="fa-solid fa-truck-fast me-2 text-success"></i> Download Delivery Delay Analysis Report
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function downloadReport(endpoint) {
+  window.location.href = endpoint + FoodPulseFilters.getQueryString();
+}
+
+document.getElementById("csvUploadForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const resBox = document.getElementById("uploadResult");
+  resBox.innerHTML = '<span class="text-secondary">Validating and importing CSV...</span>';
+  const res = await fetch("/api/reports/upload-csv", { method: "POST", body: new FormData(e.target) });
+  const data = await res.json();
+  if (res.ok) {
+    resBox.innerHTML = `<div class="alert alert-success small mb-0">${data.message}</div>`;
+    FoodPulseUI.showToast(data.message);
+  } else {
+    resBox.innerHTML = `<div class="alert alert-danger small mb-0">${data.error}</div>`;
+    FoodPulseUI.showToast(data.error, "error");
+  }
+});
+
+document.addEventListener("DOMContentLoaded", () => { FoodPulseFilters.bindGlobalFilterBar(() => {}); });
+</script>
+{% endblock %}

@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Customer Analytics — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 fw-bold text-white mb-1">Customer Analytics & Management</h1>
+    <p class="small text-secondary mb-0">Behavior segmentation, order frequency, average spend, and customer order history</p>
+  </div>
+  <button class="btn btn-fp-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addCustomerModal">
+    <i class="fa-solid fa-user-plus me-1"></i> Add Customer
+  </button>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">Total Customers</div><div id="custTotal" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">New (30d)</div><div id="custNew" class="fs-4 fw-bold tabular-nums text-info mt-1">—</div></div></div>
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">Repeat Buyers</div><div id="custRepeat" class="fs-4 fw-bold tabular-nums text-success mt-1">—</div></div></div>
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">Avg Frequency</div><div id="custFreq" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">Avg Spending</div><div id="custSpend" class="fs-4 fw-bold tabular-nums text-warning mt-1">—</div></div></div>
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">Avg Rating</div><div id="custRating" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-5"><div class="glass-card p-3 h-100"><h2 class="h6 text-white mb-3">Customer Segmentation</h2><div class="chart-container"><canvas id="custSegChart"></canvas></div></div></div>
+  <div class="col-lg-7">
+    <div class="glass-card p-3 h-100">
+      <h2 class="h6 text-white mb-3">Customer Directory & History</h2>
+      <div class="table-responsive" style="max-height: 310px;">
+        <table class="table table-fp mb-0">
+          <thead><tr><th>Customer</th><th>Zone</th><th>Segment</th><th class="text-end">Orders</th><th class="text-end">Total Spent</th><th class="text-end">Avg Value</th></tr></thead>
+          <tbody id="custTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="addCustomerModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-card border-secondary-subtle">
+      <div class="modal-header border-secondary-subtle"><h5 class="modal-title text-white">Add Customer</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+      <form id="createCustomerForm">
+        <div class="modal-body d-flex flex-column gap-3">
+          <input type="text" name="name" required class="form-control" placeholder="Customer full name" />
+          <input type="email" name="email" required class="form-control" placeholder="Email address" />
+          <input type="text" name="phone" required class="form-control" placeholder="+91 98XXXXXXXX" />
+          <input type="text" name="city_zone" required class="form-control" placeholder="City zone (e.g., Indiranagar)" />
+        </div>
+        <div class="modal-footer border-secondary-subtle">
+          <button type="submit" class="btn btn-fp-primary btn-sm">Save Customer</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadCustomers() {
+  const res = await fetch("/api/customers" + FoodPulseFilters.getQueryString());
+  if (!res.ok) return;
+  const data = await res.json();
+  const s = data.summary;
+  document.getElementById("custTotal").textContent = s.total_customers;
+  document.getElementById("custNew").textContent = s.new_customers;
+  document.getElementById("custRepeat").textContent = s.repeat_customers;
+  document.getElementById("custFreq").textContent = s.avg_order_frequency;
+  document.getElementById("custSpend").textContent = FoodPulseUI.formatINR(s.avg_spending);
+  document.getElementById("custRating").textContent = `${s.avg_rating} / 5`;
+
+  FoodPulseCharts.renderDoughnut("custSegChart", data.segments.labels, data.segments.values);
+  document.getElementById("custTableBody").innerHTML = data.customer_rows.map(c => `
+    <tr>
+      <td class="text-white fw-medium">${c.name}</td>
+      <td class="text-secondary">${c.zone}</td>
+      <td class="text-warning small">${c.segment}</td>
+      <td class="text-end tabular-nums">${c.total_orders}</td>
+      <td class="text-end tabular-nums">${FoodPulseUI.formatINR(c.total_spent)}</td>
+      <td class="text-end tabular-nums">${FoodPulseUI.formatINR(c.avg_order_value)}</td>
+    </tr>`).join("");
+}
+
+document.getElementById("createCustomerForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const payload = Object.fromEntries(new FormData(e.target).entries());
+  const res = await fetch("/api/customers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+  const data = await res.json();
+  if (res.ok) {
+    bootstrap.Modal.getInstance(document.getElementById("addCustomerModal")).hide();
+    e.target.reset();
+    FoodPulseUI.showToast(data.message);
+    loadCustomers();
+  } else FoodPulseUI.showToast(data.error, "error");
+});
+
+document.addEventListener("DOMContentLoaded", () => { FoodPulseFilters.bindGlobalFilterBar(loadCustomers); loadCustomers(); });
+</script>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Restaurant Performance — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+  <div>
+    <h1 class="h3 fw-bold text-white mb-1">Restaurant Performance & Menu</h1>
+    <p class="small text-secondary mb-0">Rankings, preparation speed, cancellation rates, and menu management</p>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-light btn-sm" data-bs-toggle="modal" data-bs-target="#addFoodModal">Add Food Item</button>
+    <button class="btn btn-fp-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addRestModal">Add Restaurant</button>
+  </div>
+</div>
+
+<div id="restaurantCardsGrid" class="row g-3 mb-4"></div>
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Revenue Comparison by Restaurant</h2><div class="chart-container"><canvas id="restRevChart"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Orders Volume by Restaurant</h2><div class="chart-container"><canvas id="restOrdersChart"></canvas></div></div></div>
+</div>
+
+<div class="modal fade" id="addRestModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-card border-secondary-subtle">
+      <div class="modal-header border-secondary-subtle"><h5 class="modal-title text-white">Add Restaurant</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+      <form id="createRestForm">
+        <div class="modal-body d-flex flex-column gap-3">
+          <input type="text" name="name" required class="form-control" placeholder="Restaurant name" />
+          <input type="text" name="cuisine_type" required class="form-control" placeholder="Cuisine type" />
+          <input type="text" name="city_zone" required class="form-control" placeholder="City zone" />
+          <input type="number" name="avg_prep_time_min" value="15" min="5" max="60" class="form-control" placeholder="Avg prep minutes" />
+        </div>
+        <div class="modal-footer border-secondary-subtle"><button type="submit" class="btn btn-fp-primary btn-sm">Save Restaurant</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="addFoodModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-card border-secondary-subtle">
+      <div class="modal-header border-secondary-subtle"><h5 class="modal-title text-white">Add Menu Item</h5><button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+      <form id="createFoodForm">
+        <div class="modal-body d-flex flex-column gap-3">
+          <select name="restaurant_id" id="foodRestSelect" required class="form-select"></select>
+          <input type="text" name="name" required class="form-control" placeholder="Food item name (e.g., Masala Dosa)" />
+          <input type="text" name="category" required class="form-control" placeholder="Category (e.g., South Indian)" />
+          <input type="number" name="price" step="0.01" min="1" required class="form-control" placeholder="Price in ₹" />
+        </div>
+        <div class="modal-footer border-secondary-subtle"><button type="submit" class="btn btn-fp-primary btn-sm">Save Menu Item</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadRestaurants() {
+  const res = await fetch("/api/restaurants" + FoodPulseFilters.getQueryString());
+  if (!res.ok) return;
+  const data = await res.json();
+  const list = data.performance.restaurants;
+
+  document.getElementById("foodRestSelect").innerHTML = data.restaurants.map(r => `<option value="${r.id}">${r.name}</option>`).join("");
+  document.getElementById("restaurantCardsGrid").innerHTML = list.map((r, idx) => `
+    <div class="col-md-6 col-xl-3">
+      <div class="glass-card p-3 h-100">
+        <div class="small text-warning mb-1">#${idx + 1} · ${r.cuisine_type}</div>
+        <h3 class="h6 text-white fw-bold mb-2">${r.name}</h3>
+        <div class="d-flex justify-content-between small text-secondary mb-1"><span>Revenue</span><span class="tabular-nums text-white">${FoodPulseUI.formatINR(r.total_revenue)}</span></div>
+        <div class="d-flex justify-content-between small text-secondary mb-1"><span>Orders / Rating</span><span class="tabular-nums text-white">${r.total_orders} · ${r.rating} ★</span></div>
+        <div class="d-flex justify-content-between small text-secondary mb-1"><span>Prep / Delivery</span><span class="tabular-nums text-white">${r.avg_prep_time_min}m / ${r.avg_delivery_time}m</span></div>
+        <div class="d-flex justify-content-between small text-secondary"><span>Cancel Rate</span><span class="tabular-nums text-danger">${r.cancellation_rate}%</span></div>
+      </div>
+    </div>`).join("");
+
+  FoodPulseCharts.renderBar("restRevChart", data.performance.charts.labels, data.performance.charts.revenue, "Revenue (₹)", "#f97316");
+  FoodPulseCharts.renderBar("restOrdersChart", data.performance.charts.labels, data.performance.charts.orders, "Orders", "#8b5cf6");
+}
+
+document.getElementById("createRestForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/restaurants", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+  const data = await res.json();
+  if (res.ok) { bootstrap.Modal.getInstance(document.getElementById("addRestModal")).hide(); e.target.reset(); FoodPulseUI.showToast(data.message); loadRestaurants(); }
+  else FoodPulseUI.showToast(data.error, "error");
+});
+
+document.getElementById("createFoodForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const res = await fetch("/api/food-items", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(e.target))) });
+  const data = await res.json();
+  if (res.ok) { bootstrap.Modal.getInstance(document.getElementById("addFoodModal")).hide(); e.target.reset(); FoodPulseUI.showToast(data.message); loadRestaurants(); }
+  else FoodPulseUI.showToast(data.error, "error");
+});
+
+document.addEventListener("DOMContentLoaded", () => { FoodPulseFilters.bindGlobalFilterBar(loadRestaurants); loadRestaurants(); });
+</script>
+{% endblock %}

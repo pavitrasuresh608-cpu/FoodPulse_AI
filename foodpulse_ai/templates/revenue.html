@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Revenue & Financial Analytics — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 fw-bold text-white mb-1">Revenue & Financial Analytics</h1>
+  <p class="small text-secondary mb-0">Daily, weekly, and monthly revenue performance with payment method breakdown</p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl"><div class="glass-card p-3"><div class="small text-secondary">Total Revenue</div><div id="revTotal" class="fs-4 fw-bold tabular-nums text-warning mt-1">—</div></div></div>
+  <div class="col-6 col-xl"><div class="glass-card p-3"><div class="small text-secondary">Daily (24h)</div><div id="revDaily" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl"><div class="glass-card p-3"><div class="small text-secondary">Weekly (7d)</div><div id="revWeekly" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl"><div class="glass-card p-3"><div class="small text-secondary">Monthly (30d)</div><div id="revMonthly" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-12 col-xl"><div class="glass-card p-3"><div class="small text-secondary">Avg Order Value</div><div id="revAov" class="fs-4 fw-bold tabular-nums text-success mt-1">—</div></div></div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Daily Revenue Trend</h2><div class="chart-container"><canvas id="revDailyChart"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Payment Method Revenue</h2><div class="chart-container"><canvas id="revPayChart"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Restaurant-Wise Revenue</h2><div class="chart-container"><canvas id="revRestChart"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Category-Wise Revenue</h2><div class="chart-container"><canvas id="revCatChart"></canvas></div></div></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadRevenue() {
+  const res = await fetch("/api/analytics/revenue" + FoodPulseFilters.getQueryString());
+  if (!res.ok) return;
+  const data = await res.json();
+  const s = data.summary;
+  document.getElementById("revTotal").textContent = FoodPulseUI.formatINR(s.total_revenue);
+  document.getElementById("revDaily").textContent = FoodPulseUI.formatINR(s.daily_revenue);
+  document.getElementById("revWeekly").textContent = FoodPulseUI.formatINR(s.weekly_revenue);
+  document.getElementById("revMonthly").textContent = FoodPulseUI.formatINR(s.monthly_revenue);
+  document.getElementById("revAov").textContent = FoodPulseUI.formatINR(s.avg_order_value);
+
+  FoodPulseCharts.renderLine("revDailyChart", data.daily_series.labels, data.daily_series.values, "Revenue (₹)");
+  FoodPulseCharts.renderDoughnut("revPayChart", data.payment_methods.labels, data.payment_methods.revenue);
+  FoodPulseCharts.renderBar("revRestChart", data.restaurant_revenue.labels, data.restaurant_revenue.values, "Revenue (₹)", "#8b5cf6");
+  FoodPulseCharts.renderBar("revCatChart", data.category_revenue.labels, data.category_revenue.values, "Revenue (₹)", "#fb7185");
+}
+document.addEventListener("DOMContentLoaded", () => { FoodPulseFilters.bindGlobalFilterBar(loadRevenue); loadRevenue(); });
+</script>
+{% endblock %}

@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}Delivery Time Analysis — FoodPulse AI{% endblock %}
+{% block content %}
+<div class="mb-4">
+  <h1 class="h3 fw-bold text-white mb-1">Delivery Time Analysis</h1>
+  <p class="small text-secondary mb-0">SLA adherence (40-minute threshold), variance distribution, and delayed order diagnostics</p>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">Average Time</div><div id="delAvg" class="fs-4 fw-bold tabular-nums text-white mt-1">—</div></div></div>
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">Fastest</div><div id="delFast" class="fs-4 fw-bold tabular-nums text-success mt-1">—</div></div></div>
+  <div class="col-6 col-xl-2"><div class="glass-card p-3"><div class="small text-secondary">Slowest</div><div id="delSlow" class="fs-4 fw-bold tabular-nums text-danger mt-1">—</div></div></div>
+  <div class="col-6 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">On-Time Delivery</div><div id="delOnTime" class="fs-4 fw-bold tabular-nums text-warning mt-1">—</div></div></div>
+  <div class="col-12 col-xl-3"><div class="glass-card p-3"><div class="small text-secondary">Delayed Orders (&gt;40 min)</div><div id="delDelayed" class="fs-4 fw-bold tabular-nums text-danger mt-1">—</div></div></div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Delivery Time Trend</h2><div class="chart-container"><canvas id="delTrendChart"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Delivery Time Distribution</h2><div class="chart-container"><canvas id="delDistChart"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Restaurant-Wise Average Delivery (min)</h2><div class="chart-container"><canvas id="delRestChart"></canvas></div></div></div>
+  <div class="col-lg-6"><div class="glass-card p-3"><h2 class="h6 text-white mb-3">Performance by Day of Week (min)</h2><div class="chart-container"><canvas id="delDayChart"></canvas></div></div></div>
+</div>
+
+<div class="glass-card p-3">
+  <h2 class="h6 text-white mb-3">Delayed Orders Log</h2>
+  <div class="table-responsive">
+    <table class="table table-fp mb-0">
+      <thead><tr><th>Order ID</th><th>Restaurant</th><th>Customer</th><th class="text-end">Actual</th><th class="text-end">Estimated</th><th class="text-end">Distance</th><th>Delay Reason</th></tr></thead>
+      <tbody id="delayedTableBody"><tr><td colspan="7" class="text-center text-secondary py-4">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadDelivery() {
+  const res = await fetch("/api/analytics/delivery" + FoodPulseFilters.getQueryString());
+  if (!res.ok) return;
+  const data = await res.json();
+  const s = data.summary;
+  document.getElementById("delAvg").textContent = `${s.avg_delivery_time} min`;
+  document.getElementById("delFast").textContent = `${s.fastest_delivery} min`;
+  document.getElementById("delSlow").textContent = `${s.slowest_delivery} min`;
+  document.getElementById("delOnTime").textContent = `${s.on_time_pct}%`;
+  document.getElementById("delDelayed").textContent = s.delayed_orders;
+
+  FoodPulseCharts.renderLine("delTrendChart", data.trend.labels, data.trend.values, "Avg Delivery (min)");
+  FoodPulseCharts.renderBar("delDistChart", data.distribution.labels, data.distribution.values, "Orders", "#8b5cf6");
+  FoodPulseCharts.renderBar("delRestChart", data.restaurant_comparison.labels, data.restaurant_comparison.values, "Avg Minutes", "#f97316");
+  FoodPulseCharts.renderBar("delDayChart", data.day_performance.labels, data.day_performance.values, "Avg Minutes", "#10b981");
+
+  const tbody = document.getElementById("delayedTableBody");
+  tbody.innerHTML = data.delayed_list.length
+    ? data.delayed_list.map(d => `
+      <tr>
+        <td class="tabular-nums text-white">${d.order_code}</td>
+        <td>${d.restaurant_name}</td>
+        <td>${d.customer_name}</td>
+        <td class="text-end tabular-nums text-danger">${d.actual_minutes} min</td>
+        <td class="text-end tabular-nums text-secondary">${d.estimated_minutes} min</td>
+        <td class="text-end tabular-nums">${d.distance_km} km</td>
+        <td class="text-secondary">${d.delay_reason}</td>
+      </tr>`).join("")
+    : '<tr><td colspan="7" class="text-center text-secondary py-4">No delayed orders in selected range.</td></tr>';
+}
+document.addEventListener("DOMContentLoaded", () => { FoodPulseFilters.bindGlobalFilterBar(loadDelivery); loadDelivery(); });
+</script>
+{% endblock %}
